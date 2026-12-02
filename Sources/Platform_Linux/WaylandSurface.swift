@@ -9,6 +9,7 @@
 #if os(Linux)
 import CWayland
 import Glibc
+import NucleantWindow
 
 /// What a `WaylandSurface` reports upwards.
 ///
@@ -30,7 +31,9 @@ protocol WaylandSurfaceHandler: AnyObject {
     /// it changes; a window starts out on screen.
     func waylandSurfaceDidChangeVisibility(isOnScreen: Bool)
 
-    func waylandPointerDown(at location: SIMD2<Double>)
+    /// `modifiers` are the modifier keys held as the press happens, as for
+    /// a key press.
+    func waylandPointerDown(at location: SIMD2<Double>, modifiers: MenuBar.Modifiers)
     func waylandPointerUp(at location: SIMD2<Double>)
     func waylandPointerDragged(at location: SIMD2<Double>)
     func waylandPointerMoved(to location: SIMD2<Double>)
@@ -38,8 +41,11 @@ protocol WaylandSurfaceHandler: AnyObject {
     func waylandRightPointerUp(at location: SIMD2<Double>)
     func waylandScrolled(dx: Double, dy: Double)
 
-    func waylandKeyDown(key: UInt16, chars: String?)
-    func waylandKeyUp(key: UInt16, chars: String?)
+    /// `modifiers` are the modifier keys held just before this key changed,
+    /// so a modifier key's own press is reported without it and its release
+    /// with it.
+    func waylandKeyDown(key: UInt16, chars: String?, modifiers: MenuBar.Modifiers)
+    func waylandKeyUp(key: UInt16, chars: String?, modifiers: MenuBar.Modifiers)
 
     func waylandTouchDown(id: Int, at location: SIMD2<Double>)
     func waylandTouchMoved(id: Int, at location: SIMD2<Double>)

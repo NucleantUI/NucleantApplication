@@ -122,8 +122,9 @@ public final class WaylandDisplay {
     private var pendingScroll = SIMD2<Double>(0, 0)
 
     private var keyboardFocus: OpaquePointer?
-    /// The depressed-modifier mask from `wl_keyboard.modifiers`, used only to
-    /// pick between the shifted and unshifted character for a key.
+    /// The depressed and latched modifiers from `wl_keyboard.modifiers`: the
+    /// shifted or unshifted character for a key, and the modifiers its
+    /// press — or a pointer press — is reported with.
     private var modifierMask: UInt32 = 0
     private var lockedMask: UInt32 = 0
 
@@ -519,7 +520,9 @@ public final class WaylandDisplay {
         switch button {
         case UInt32(BTN_LEFT):
             if pressed {
-                handler.waylandPointerDown(at: pointerLocation)
+                // A pointer event carries no modifiers; the keyboard's are
+                // the seat's, and none while another client has the keys.
+                handler.waylandPointerDown(at: pointerLocation, modifiers: LinuxKeyMap.modifiers(mask: modifierMask))
             } else {
                 handler.waylandPointerUp(at: pointerLocation)
             }
@@ -594,14 +597,19 @@ public final class WaylandDisplay {
             shift: modifierMask & LinuxKeyMap.shiftBit != 0,
             capsLock: lockedMask & LinuxKeyMap.capsLockBit != 0
         )
-        // The raw evdev code is what's reported, not an X11 keycode (evdev +
-        // 8) or an xkb keysym: it's the one identifier that's stable across
-        // layouts, which is what a keyCode is for. `characters` is where the
-        // layout-dependent answer belongs.
+        // The keyCode comes from the evdev code, not an xkb keysym: it's the
+        // one identifier that's stable across layouts, which is what a
+        // keyCode is for. `characters` is where the layout-dependent answer
+        // belongs.
+        let keyCode = LinuxKeyMap.keyCode(forKey: key)
+        // `wl_keyboard.modifiers` follows a modifier key's own `key` event,
+        // so the mask here is the one from before this key changed — the
+        // same as X11's `state`.
+        let modifiers = LinuxKeyMap.modifiers(mask: modifierMask)
         if pressed {
-            handler.waylandKeyDown(key: UInt16(truncatingIfNeeded: key), chars: characters)
+            handler.waylandKeyDown(key: keyCode, chars: characters, modifiers: modifiers)
         } else {
-            handler.waylandKeyUp(key: UInt16(truncatingIfNeeded: key), chars: characters)
+            handler.waylandKeyUp(key: keyCode, chars: characters, modifiers: modifiers)
         }
     }
 

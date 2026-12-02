@@ -366,7 +366,11 @@ public final class X11Display {
         guard let handler = window(for: e.event)?.handler else { return }
         switch UInt32(e.detail) {
         case 1: // left
-            pressed ? handler.waylandPointerDown(at: location) : handler.waylandPointerUp(at: location)
+            if pressed {
+                handler.waylandPointerDown(at: location, modifiers: LinuxKeyMap.modifiers(mask: UInt32(e.state)))
+            } else {
+                handler.waylandPointerUp(at: location)
+            }
         case 3: // right
             pressed ? handler.waylandRightPointerDown(at: location) : handler.waylandRightPointerUp(at: location)
         // X11 has no scroll event: a wheel is reported as presses of buttons
@@ -392,13 +396,20 @@ public final class X11Display {
         // X11 keycodes are evdev codes + 8 — subtract to reuse the same
         // evdev-keyed table Wayland's `wl_keyboard.key` already uses.
         let evdevCode = UInt32(e.detail) - 8
-        let shift = e.state & 1 != 0        // ShiftMask
-        let capsLock = e.state & 2 != 0     // LockMask
-        let characters = LinuxKeyMap.characters(forKey: evdevCode, shift: shift, capsLock: capsLock)
+        // `state` is the modifier and button mask as it was before this key
+        // changed, in the core modifier bits xkb's masks also use.
+        let state = UInt32(e.state)
+        let characters = LinuxKeyMap.characters(
+            forKey: evdevCode,
+            shift: state & LinuxKeyMap.shiftBit != 0,
+            capsLock: state & LinuxKeyMap.capsLockBit != 0
+        )
+        let keyCode = LinuxKeyMap.keyCode(forKey: evdevCode)
+        let modifiers = LinuxKeyMap.modifiers(mask: state)
         if pressed {
-            handler.waylandKeyDown(key: UInt16(truncatingIfNeeded: evdevCode), chars: characters)
+            handler.waylandKeyDown(key: keyCode, chars: characters, modifiers: modifiers)
         } else {
-            handler.waylandKeyUp(key: UInt16(truncatingIfNeeded: evdevCode), chars: characters)
+            handler.waylandKeyUp(key: keyCode, chars: characters, modifiers: modifiers)
         }
     }
 }
