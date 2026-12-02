@@ -67,6 +67,12 @@ public final class PlatformWindow<WindowBase>: WaylandSurfaceHandler
     /// doesn't retain its delegate. Same contract as macOS/iOS.
     public weak var win_delegate: WindowBase?
 
+    /// The modifier keys held as of the last key press or release, or left
+    /// pointer press, from its event: `keyDown`/`keyUp`/`mouseDown` carry
+    /// none, and a delegate reading this while one is delivered gets that
+    /// event's. Ctrl is `.command` and Alt is `.option`, as on Windows.
+    public private(set) var keyModifiers: MenuBar.Modifiers = []
+
     private enum Backend {
         case wayland(WaylandSurface)
         case x11(X11Window)
@@ -384,7 +390,8 @@ public final class PlatformWindow<WindowBase>: WaylandSurfaceHandler
         }
     }
 
-    func waylandPointerDown(at location: SIMD2<Double>) {
+    func waylandPointerDown(at location: SIMD2<Double>, modifiers: MenuBar.Modifiers) {
+        keyModifiers = modifiers
         win_delegate?.mouseDown(location: location)
     }
 
@@ -412,11 +419,13 @@ public final class PlatformWindow<WindowBase>: WaylandSurfaceHandler
         win_delegate?.scrollWheel(deltaX: dx, deltaY: dy)
     }
 
-    func waylandKeyDown(key: UInt16, chars: String?) {
+    func waylandKeyDown(key: UInt16, chars: String?, modifiers: MenuBar.Modifiers) {
+        keyModifiers = modifiers
         win_delegate?.keyDown(key: key, chars: chars)
     }
 
-    func waylandKeyUp(key: UInt16, chars: String?) {
+    func waylandKeyUp(key: UInt16, chars: String?, modifiers: MenuBar.Modifiers) {
+        keyModifiers = modifiers
         win_delegate?.keyUp(key: key, chars: chars)
     }
 
